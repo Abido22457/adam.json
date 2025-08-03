@@ -1,0 +1,130 @@
+{
+  "name": "Automated Video Leads System",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Start",
+      "type": "n8n-nodes-base.start",
+      "typeVersion": 1,
+      "position": [100, 300]
+    },
+    {
+      "parameters": {
+        "model": "gpt-3.5-turbo",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are a high-converting marketing copywriter. Generate short, mysterious and intriguing video ideas (max 20 words) that make people wonder how they can make money from a simple skill. The goal is to inspire curiosity and hint at a unique strategy."
+          },
+          {
+            "role": "user",
+            "content": "Give me 1 video idea that teases earning big from a single skill."
+          }
+        ]
+      },
+      "name": "Generate Video Idea",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [300, 300]
+    },
+    {
+      "parameters": {
+        "model": "gpt-3.5-turbo",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are a keyword extractor."
+          },
+          {
+            "role": "user",
+            "content": "Extract 1 highly visual keyword from this sentence: {{ $json[\"choices\"][0][\"message\"][\"content\"] }}"
+          }
+        ]
+      },
+      "name": "Extract Keyword",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [500, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://api.pexels.com/v1/search",
+        "queryParameters": {
+          "query": "={{ $json[\"choices\"][0][\"message\"][\"content\"] }}",
+          "per_page": "1"
+        },
+        "headerParameters": {
+          "Authorization": "Bearer YOUR_PEXELS_API_KEY"
+        }
+      },
+      "name": "Search Image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "return [{ json: { image_url: items[0].json.photos[0].src.large } }];"
+      },
+      "name": "Extract Image URL",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://api.cloudconvert.com/v2/convert",
+        "method": "POST",
+        "bodyParameters": {
+          "input_format": "png",
+          "output_format": "mp4",
+          "engine": "ffmpeg",
+          "file": "={{ $json[\"image_url\"] }}"
+        },
+        "headerParameters": {
+          "Authorization": "Bearer YOUR_CLOUDCONVERT_API_KEY"
+        }
+      },
+      "name": "Convert to Video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [1100, 300]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "binaryData": false,
+        "fileName": "={{ 'Video_' + new Date().toISOString() + '.mp4' }}",
+        "fileContent": "={{ $json[\"data\"][\"url\"] }}",
+        "parentFolderId": "YOUR_DRIVE_FOLDER_ID"
+      },
+      "name": "Upload to Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 1,
+      "position": [1300, 300]
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [[{ "node": "Generate Video Idea", "type": "main", "index": 0 }]]
+    },
+    "Generate Video Idea": {
+      "main": [[{ "node": "Extract Keyword", "type": "main", "index": 0 }]]
+    },
+    "Extract Keyword": {
+      "main": [[{ "node": "Search Image", "type": "main", "index": 0 }]]
+    },
+    "Search Image": {
+      "main": [[{ "node": "Extract Image URL", "type": "main", "index": 0 }]]
+    },
+    "Extract Image URL": {
+      "main": [[{ "node": "Convert to Video", "type": "main", "index": 0 }]]
+    },
+    "Convert to Video": {
+      "main": [[{ "node": "Upload to Drive", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {},
+  "id": "automated-video-leads-001"
+}
